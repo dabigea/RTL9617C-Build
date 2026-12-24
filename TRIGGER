@@ -1,3 +1,4 @@
-single-device build 2026-12-24 21:20 CST
+single-device build 2026-12-24 21:16 CST
 device: tianyi_tyfza1_4ge_asic
 kernel: + kmod-tcp-bbr
+note: 仅单机型，跳过其余 9 个机型
