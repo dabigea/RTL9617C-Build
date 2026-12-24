@@ -1,20 +1,65 @@
 #!/bin/bash
 #
-# https://github.com/P3TERX/Actions-OpenWrt
-# File name: diy-part2.sh
-# Description: OpenWrt DIY script part 2 (After Update feeds)
-#
-# Copyright (c) 2019-2024 P3TERX <https://p3terx.com>
-#
-# This is free software, licensed under the MIT License.
-# See /LICENSE for more information.
+# diy-part2.sh — TYFZA1 4GE ASIC 定制（分层 Honk 方案）
+# 在 feeds install 之后、make defconfig 之前由 GitHub Actions 调用，cwd=源码根。
+# 上游 RTL9617c.config 保持不动，本脚本只做幂等调整，便于以后同步上游。
 #
 
-# Modify default IP
-#sed -i 's/192.168.1.1/192.168.50.5/g' package/base-files/files/bin/config_generate
+CFG=./scripts/config
 
-# Modify default theme
-#sed -i 's/luci-theme-bootstrap/luci-theme-argon/g' feeds/luci/collections/luci/Makefile
+# 1) 机型：只保留 TianYi TYFZA1 4GE ASIC，关闭其余机型
+for d in \
+  tianyi_tyfca1_2p5g \
+  tianyi_tyfza1_2p5g \
+  tianyi_tyfza1_2p5g_asic \
+  tianyi_tyfza1_4ge \
+  youhua_pt1500_h01_2p5g \
+  youhua_pt1500_h10_2p5g \
+  youhua_pt1570_h10_ct_2p5g \
+  youhua_pt1570_h10_cu_2p5g \
+  youhua_pt1570_r10_4ge
+do
+  $CFG -d "CONFIG_TARGET_DEVICE_taurus_generic_DEVICE_${d}"
+done
 
-# Modify hostname
-#sed -i 's/OpenWrt/P3TERX-Router/g' package/base-files/files/bin/config_generate
+# 2) 关闭有明确卸载/替代依据的组件（Honk 已替代旧代理栈；haproxy 已卸载）
+$CFG -d CONFIG_PACKAGE_haproxy
+$CFG -d CONFIG_PACKAGE_luci-app-passwall
+$CFG -d CONFIG_PACKAGE_luci-app-ssr-plus
+
+# 3) Honk/eBPF 数据面：内核自带 BTF + 标准内核模块（随固件内核，避免手编 .ko 失配）
+#    BTF 依赖 KERNEL_DEBUG_INFO 且必须关闭 KERNEL_DEBUG_INFO_REDUCED；DWARVES 由构建系统 select。
+$CFG -e CONFIG_KERNEL_DEBUG_INFO
+$CFG -d CONFIG_KERNEL_DEBUG_INFO_REDUCED
+$CFG -e CONFIG_KERNEL_DEBUG_INFO_BTF
+for p in \
+  kmod-sched-bpf \
+  kmod-veth \
+  kmod-nft-queue \
+  kmod-nfnetlink-queue \
+  kmod-nf-conntrack-netlink \
+  kmod-udptunnel4 \
+  kmod-udptunnel6 \
+  kmod-sched-mqprio \
+  kmod-sched-mqprio-common
+do
+  $CFG -e "CONFIG_PACKAGE_${p}"
+done
+
+# 4) Honk 用户态运行依赖 + 本机实装的顶层工具/数据
+#    （honk 本体与 LuCI 不进只读分区：fit/rootfs 已满，刷后用 apk 装到 overlay）
+for p in \
+  libstdcpp \
+  sqlite3-cli \
+  coreutils \
+  coreutils-stat \
+  v2ray-geoip \
+  v2ray-geosite \
+  luci-app-vantage \
+  luci-i18n-vantage-zh-cn
+do
+  $CFG -e "CONFIG_PACKAGE_${p}"
+done
+
+echo "=== custom diy-part2 applied (4ge_asic / layered-honk) ==="
+grep -E 'CONFIG_TARGET_DEVICE_.*=y|KERNEL_DEBUG_INFO_BTF|PACKAGE_(haproxy|udpxy|msd_lite|rtp2httpd|luci-app-rtl9617c-iptv-v2)' .config || true
