@@ -1,4 +1,5 @@
-single-device build 2026-12-24 21:16 CST
+single-device build 2026-12-24 22:45 CST
 device: tianyi_tyfza1_4ge_asic
 kernel: + kmod-tcp-bbr
-note: 仅单机型，跳过其余 9 个机型
+note: diy-part2 fixed - direct .config rewrite instead of scripts/config (which is a directory in this tree)
+run: verify single-device + BBR + BTF + no haproxy
