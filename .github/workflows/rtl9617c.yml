@@ -15,6 +15,9 @@ name: RTL9617c Builder
 on:
   repository_dispatch:
   workflow_dispatch:
+  push:
+    paths:
+      - 'TRIGGER'
 
 permissions:
   contents: write
